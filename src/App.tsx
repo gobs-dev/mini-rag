@@ -1,15 +1,16 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { embed, type ProgressInfo } from "./lib/embeddings";
 import { cosineSimilarity } from "./lib/similarity";
 import VectorGlyph from "./components/VectorGlyph";
-
-type Doc = {
-  id: string;
-  text: string;
-  embedding: number[];
-};
+import {
+  type Doc,
+  getAllDocs,
+  putDoc,
+  deleteDocFromDB,
+  clearAllDocs,
+} from "./lib/db";
 
 type Result = {
   doc: Doc;
@@ -41,6 +42,31 @@ export default function Home() {
 
   const idCounter = useRef(0);
 
+  // Load documents from IndexedDB on mount
+  useEffect(() => {
+    const loadDocs = async () => {
+      try {
+        const savedDocs = await getAllDocs();
+        setDocs(savedDocs);
+        if (savedDocs.length > 0) {
+          const ids = savedDocs
+            .map((d) => parseInt(d.id.replace("d", ""), 10))
+            .filter((num) => !isNaN(num));
+          if (ids.length > 0) {
+            idCounter.current = Math.max(...ids);
+          }
+        }
+      } catch (e) {
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Failed to load documents from database.",
+        );
+      }
+    };
+    loadDocs();
+  }, []);
+
   const onProgress = useCallback((p: ProgressInfo) => {
     if (p.status === "progress" && typeof p.progress === "number") {
       setLoadPct(Math.round(p.progress));
@@ -69,6 +95,7 @@ export default function Home() {
         text: trimmed,
         embedding: vec,
       };
+      await putDoc(doc);
       setDocs((prev) => [...prev, doc]);
       setDocInput("");
       setResults(null);
@@ -100,9 +127,15 @@ export default function Home() {
     }
   };
 
-  const removeDoc = (id: string) => {
-    setDocs((prev) => prev.filter((d) => d.id !== id));
-    setResults(null);
+  const removeDoc = async (id: string) => {
+    setError(null);
+    try {
+      await deleteDocFromDB(id);
+      setDocs((prev) => prev.filter((d) => d.id !== id));
+      setResults(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to delete document.");
+    }
   };
 
   const loadExamples = () => {
@@ -112,6 +145,19 @@ export default function Home() {
         await handleAddDoc(text);
       }
     })();
+  };
+
+  const clearCorpus = async () => {
+    setError(null);
+    try {
+      await clearAllDocs();
+      setDocs([]);
+      setResults(null);
+      setQueryVector(null);
+      idCounter.current = 0;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to clear database.");
+    }
   };
 
   return (
@@ -131,14 +177,10 @@ export default function Home() {
           >
             Semantic Search Lab
           </h1>
-          <p
-            className="max-w-xl leading-relaxed"
-            style={{ color: "var(--ink-dim)" }}
-          >
+          <p className="leading-relaxed" style={{ color: "var(--ink-dim)" }}>
             Type in your own sentences, they&rsquo;re embedded right here in
             your browser, then ask a question in plain language to see which
-            ones are closest in meaning &mdash; not just closest in wording. No
-            server, no API key, no vector database. Just numbers.
+            ones are closest in meaning &mdash; not just closest in wording.
           </p>
         </header>
 
@@ -191,18 +233,32 @@ export default function Home() {
               Corpus &nbsp;
               <span style={{ color: "var(--ink)" }}>({docs.length})</span>
             </h2>
-            {docs.length === 0 && (
-              <button
-                onClick={loadExamples}
-                className="text-xs underline underline-offset-4"
-                style={{
-                  color: "var(--signal)",
-                  fontFamily: "var(--font-mono)",
-                }}
-              >
-                load 6 example sentences
-              </button>
-            )}
+            <div className="flex gap-4">
+              {docs.length > 0 && (
+                <button
+                  onClick={clearCorpus}
+                  className="text-xs underline underline-offset-4"
+                  style={{
+                    color: "var(--danger)",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
+                  clear corpus
+                </button>
+              )}
+              {docs.length === 0 && (
+                <button
+                  onClick={loadExamples}
+                  className="text-xs underline underline-offset-4"
+                  style={{
+                    color: "var(--signal)",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
+                  load 6 example sentences
+                </button>
+              )}
+            </div>
           </div>
 
           <div
@@ -380,8 +436,7 @@ export default function Home() {
           }}
         >
           model: Xenova/all-MiniLM-L6-v2 (384 dims) · runs on-device via
-          transformers.js · similarity: cosine · everything above is held in
-          memory only, nothing is sent to a server.
+          transformers.js · similarity: cosine
         </footer>
       </div>
     </div>
