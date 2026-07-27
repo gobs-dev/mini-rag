@@ -78,6 +78,21 @@ export default function Home() {
     }
   }, []);
 
+  // Preload the model on mount
+  useEffect(() => {
+    const preloadModel = async () => {
+      setModelStatus("loading");
+      try {
+        await embed("", onProgress);
+        setModelStatus("ready");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Failed to load model.");
+        setModelStatus("idle");
+      }
+    };
+    preloadModel();
+  }, [onProgress]);
+
   const ensureModelLoading = async () => {
     if (modelStatus === "idle") setModelStatus("loading");
   };
