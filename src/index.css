@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  /* --- Token system ---
+     bg-void:   near-black canvas, lets vector glyphs + accent glow read clearly
+     ink:       primary text, slightly warm off-white (not pure #fff -> less clinical)
+     ink-dim:   secondary text
+     rule:      hairline borders/dividers
+     panel:     slightly raised surface
+     signal:    teal - "match" / high similarity
+     drift:     violet - "query" / in-flight state
+     danger:    warm coral - errors, low similarity
+  */
+  --bg-void: #0a0c10;
+  --panel: #12151c;
+  --panel-raised: #171b24;
+  --ink: #eef0f4;
+  --ink-dim: #8891a3;
+  --rule: #232833;
+  --signal: #4fd8c4;
+  --signal-dim: #2a5c56;
+  --drift: #b28dff;
+  --danger: #ff8a7a;
+
+  /* Geometric sans for display, a real monospace for data, and a clean
+     humanist sans for body copy - all system stacks, no external font
+     fetch, so the demo stays fully offline-capable like the rest of it. */
+  --font-display: "Avenir Next", "Century Gothic", Futura, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "IBM Plex Mono", Menlo, Consolas, monospace;
+  --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+  background: var(--bg-void);
+  color: var(--ink);
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--signal-dim);
+  color: var(--ink);
+}
+
+/* subtle scanline / grid texture on the canvas, evokes "vector space" */
+.field-grid {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
