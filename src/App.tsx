@@ -4,6 +4,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { embed, type ProgressInfo } from "./lib/embeddings";
 import { cosineSimilarity } from "./lib/similarity";
 import VectorGlyph from "./components/VectorGlyph";
+import VectorMap from "./components/VectorMap";
 import {
   type Doc,
   getAllDocs,
@@ -32,6 +33,7 @@ export default function Home() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [docInput, setDocInput] = useState("");
   const [query, setQuery] = useState("");
+  const [searchedQuery, setSearchedQuery] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
   const [queryVector, setQueryVector] = useState<number[] | null>(null);
 
@@ -116,6 +118,7 @@ export default function Home() {
       const qVec = await embed(trimmed, onProgress);
       setModelStatus("ready");
       setQueryVector(qVec);
+      setSearchedQuery(trimmed);
       const scored = docs
         .map((doc) => ({ doc, score: cosineSimilarity(qVec, doc.embedding) }))
         .sort((a, b) => b.score - a.score);
@@ -154,6 +157,7 @@ export default function Home() {
       setDocs([]);
       setResults(null);
       setQueryVector(null);
+      setSearchedQuery("");
       idCounter.current = 0;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to clear database.");
@@ -162,7 +166,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen field-grid">
-      <div className="mx-auto max-w-3xl px-6 py-16">
+      <div className="mx-auto max-w-6xl px-6 py-16">
         {/* Header */}
         <header className="mb-14">
           <div
@@ -184,248 +188,275 @@ export default function Home() {
           </p>
         </header>
 
-        {/* Model status */}
-        {modelStatus !== "ready" &&
-          (busy !== null || modelStatus === "loading") && (
-            <div
-              className="mb-8 rounded-md px-4 py-3 text-sm flex items-center gap-3"
-              style={{
-                background: "var(--panel)",
-                border: "1px solid var(--rule)",
-                color: "var(--ink-dim)",
-              }}
-            >
-              <span
-                className="inline-block h-2 w-2 rounded-full animate-pulse"
-                style={{ background: "var(--drift)" }}
-              />
-              <span style={{ fontFamily: "var(--font-mono)" }}>
-                downloading all-MiniLM-L6-v2 (~30MB, cached after first
-                load)&nbsp;
-                {loadPct > 0 ? `${loadPct}%` : "…"}
-              </span>
-            </div>
-          )}
-
-        {error && (
-          <div
-            className="mb-8 rounded-md px-4 py-3 text-sm"
-            style={{
-              background: "rgba(255,138,122,0.08)",
-              border: "1px solid var(--danger)",
-              color: "var(--danger)",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        {/* Corpus */}
-        <section className="mb-14">
-          <div className="flex items-baseline justify-between mb-3">
-            <h2
-              className="text-sm tracking-[0.15em] uppercase"
-              style={{
-                color: "var(--ink-dim)",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
-              Corpus &nbsp;
-              <span style={{ color: "var(--ink)" }}>({docs.length})</span>
-            </h2>
-            <div className="flex gap-4">
-              {docs.length > 0 && (
-                <button
-                  onClick={clearCorpus}
-                  className="text-xs underline underline-offset-4"
+        {/* Two Column Layout on Desktop */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          {/* Left Column: Input and Search */}
+          <div className="lg:col-span-7 space-y-12">
+            {/* Model status */}
+            {modelStatus !== "ready" &&
+              (busy !== null || modelStatus === "loading") && (
+                <div
+                  className="mb-8 rounded-md px-4 py-3 text-sm flex items-center gap-3"
                   style={{
-                    color: "var(--danger)",
-                    fontFamily: "var(--font-mono)",
+                    background: "var(--panel)",
+                    border: "1px solid var(--rule)",
+                    color: "var(--ink-dim)",
                   }}
                 >
-                  clear corpus
-                </button>
+                  <span
+                    className="inline-block h-2 w-2 rounded-full animate-pulse"
+                    style={{ background: "var(--drift)" }}
+                  />
+                  <span style={{ fontFamily: "var(--font-mono)" }}>
+                    downloading all-MiniLM-L6-v2 (~30MB, cached after first
+                    load)&nbsp;
+                    {loadPct > 0 ? `${loadPct}%` : "…"}
+                  </span>
+                </div>
               )}
-              {docs.length === 0 && (
-                <button
-                  onClick={loadExamples}
-                  className="text-xs underline underline-offset-4"
-                  style={{
-                    color: "var(--signal)",
-                    fontFamily: "var(--font-mono)",
-                  }}
-                >
-                  load 6 example sentences
-                </button>
-              )}
-            </div>
-          </div>
 
-          <div
-            className="rounded-md p-4 mb-3"
-            style={{
-              background: "var(--panel)",
-              border: "1px solid var(--rule)",
-            }}
-          >
-            <textarea
-              value={docInput}
-              onChange={(e) => setDocInput(e.target.value)}
-              placeholder="Add a sentence or short paragraph to the corpus…"
-              rows={3}
-              className="w-full bg-transparent outline-none resize-none placeholder:opacity-40"
-              style={{ color: "var(--ink)", fontFamily: "var(--font-body)" }}
-            />
-            <div className="flex justify-end">
-              <button
-                onClick={() => handleAddDoc(docInput)}
-                disabled={!docInput.trim() || busy === "doc"}
-                className="text-sm px-4 py-1.5 rounded-md transition-opacity disabled:opacity-30"
+            {error && (
+              <div
+                className="mb-8 rounded-md px-4 py-3 text-sm"
                 style={{
-                  background: "var(--signal)",
-                  color: "#04211d",
-                  fontFamily: "var(--font-mono)",
+                  background: "rgba(255,138,122,0.08)",
+                  border: "1px solid var(--danger)",
+                  color: "var(--danger)",
                 }}
               >
-                {busy === "doc" ? "embedding…" : "+ embed & add"}
-              </button>
-            </div>
-          </div>
+                {error}
+              </div>
+            )}
 
-          <ul className="space-y-2">
-            {docs.map((doc) => (
-              <li
-                key={doc.id}
-                className="group rounded-md px-4 py-3 flex items-start gap-4"
+            {/* Corpus */}
+            <section className="mb-14">
+              <div className="flex items-baseline justify-between mb-3">
+                <h2
+                  className="text-sm tracking-[0.15em] uppercase"
+                  style={{
+                    color: "var(--ink-dim)",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
+                  Corpus &nbsp;
+                  <span style={{ color: "var(--ink)" }}>({docs.length})</span>
+                </h2>
+                <div className="flex gap-4">
+                  {docs.length > 0 && (
+                    <button
+                      onClick={clearCorpus}
+                      className="text-xs underline underline-offset-4"
+                      style={{
+                        color: "var(--danger)",
+                        fontFamily: "var(--font-mono)",
+                      }}
+                    >
+                      clear corpus
+                    </button>
+                  )}
+                  {docs.length === 0 && (
+                    <button
+                      onClick={loadExamples}
+                      className="text-xs underline underline-offset-4"
+                      style={{
+                        color: "var(--signal)",
+                        fontFamily: "var(--font-mono)",
+                      }}
+                    >
+                      load 6 example sentences
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div
+                className="rounded-md p-4 mb-3"
                 style={{
-                  background: "var(--panel-raised)",
+                  background: "var(--panel)",
                   border: "1px solid var(--rule)",
                 }}
               >
-                <VectorGlyph vector={doc.embedding} className="mt-1 shrink-0" />
-                <p
-                  className="flex-1 text-sm leading-relaxed"
-                  style={{ color: "var(--ink)" }}
-                >
-                  {doc.text}
-                </p>
-                <button
-                  onClick={() => removeDoc(doc.id)}
-                  className="text-xs opacity-0 group-hover:opacity-60 hover:opacity-100 transition-opacity shrink-0"
+                <textarea
+                  value={docInput}
+                  onChange={(e) => setDocInput(e.target.value)}
+                  placeholder="Add a sentence or short paragraph to the corpus…"
+                  rows={3}
+                  className="w-full bg-transparent outline-none resize-none placeholder:opacity-40"
                   style={{
-                    color: "var(--danger)",
-                    fontFamily: "var(--font-mono)",
+                    color: "var(--ink)",
+                    fontFamily: "var(--font-body)",
                   }}
-                  aria-label="Remove"
-                >
-                  remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+                />
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => handleAddDoc(docInput)}
+                    disabled={!docInput.trim() || busy === "doc"}
+                    className="text-sm px-4 py-1.5 rounded-md transition-opacity disabled:opacity-30"
+                    style={{
+                      background: "var(--signal)",
+                      color: "#04211d",
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  >
+                    {busy === "doc" ? "embedding…" : "+ embed & add"}
+                  </button>
+                </div>
+              </div>
 
-        {/* Query */}
-        <section>
-          <h2
-            className="text-sm tracking-[0.15em] uppercase mb-3"
-            style={{ color: "var(--ink-dim)", fontFamily: "var(--font-mono)" }}
-          >
-            Query
-          </h2>
-          <div className="flex gap-2 mb-6">
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-              placeholder={
-                docs.length === 0
-                  ? "Add at least one document to the corpus first…"
-                  : "Ask something related in your own words…"
-              }
-              disabled={docs.length === 0}
-              className="flex-1 rounded-md px-4 py-2.5 outline-none placeholder:opacity-40 disabled:opacity-40"
-              style={{
-                background: "var(--panel)",
-                border: "1px solid var(--rule)",
-                color: "var(--ink)",
-              }}
-            />
-            <button
-              onClick={handleSearch}
-              disabled={!query.trim() || docs.length === 0 || busy === "query"}
-              className="text-sm px-5 py-2.5 rounded-md disabled:opacity-30"
-              style={{
-                background: "var(--drift)",
-                color: "#1c1230",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
-              {busy === "query" ? "searching…" : "search"}
-            </button>
-          </div>
+              <ul className="space-y-2">
+                {docs.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="group rounded-md px-4 py-3 flex items-start gap-4"
+                    style={{
+                      background: "var(--panel-raised)",
+                      border: "1px solid var(--rule)",
+                    }}
+                  >
+                    <VectorGlyph
+                      vector={doc.embedding}
+                      className="mt-1 shrink-0"
+                    />
+                    <p
+                      className="flex-1 text-sm leading-relaxed"
+                      style={{ color: "var(--ink)" }}
+                    >
+                      {doc.text}
+                    </p>
+                    <button
+                      onClick={() => removeDoc(doc.id)}
+                      className="text-xs opacity-0 group-hover:opacity-60 hover:opacity-100 transition-opacity shrink-0"
+                      style={{
+                        color: "var(--danger)",
+                        fontFamily: "var(--font-mono)",
+                      }}
+                      aria-label="Remove"
+                    >
+                      remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
 
-          {results && queryVector && (
-            <div>
-              <div
-                className="flex items-center gap-3 mb-4 text-xs"
+            {/* Query */}
+            <section>
+              <h2
+                className="text-sm tracking-[0.15em] uppercase mb-3"
                 style={{
                   color: "var(--ink-dim)",
                   fontFamily: "var(--font-mono)",
                 }}
               >
-                <span>query vector</span>
-                <VectorGlyph vector={queryVector} />
+                Query
+              </h2>
+              <div className="flex gap-2 mb-6">
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  placeholder={
+                    docs.length === 0
+                      ? "Add at least one document to the corpus first…"
+                      : "Ask something related in your own words…"
+                  }
+                  disabled={docs.length === 0}
+                  className="flex-1 rounded-md px-4 py-2.5 outline-none placeholder:opacity-40 disabled:opacity-40"
+                  style={{
+                    background: "var(--panel)",
+                    border: "1px solid var(--rule)",
+                    color: "var(--ink)",
+                  }}
+                />
+                <button
+                  onClick={handleSearch}
+                  disabled={
+                    !query.trim() || docs.length === 0 || busy === "query"
+                  }
+                  className="text-sm px-5 py-2.5 rounded-md disabled:opacity-30"
+                  style={{
+                    background: "var(--drift)",
+                    color: "#1c1230",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
+                  {busy === "query" ? "searching…" : "search"}
+                </button>
               </div>
-              <ul className="space-y-2">
-                {results.map(({ doc, score }) => {
-                  const pct = Math.max(0, Math.min(1, (score + 1) / 2)) * 100; // cosine in [-1,1] -> [0,100]
-                  return (
-                    <li
-                      key={doc.id}
-                      className="rounded-md px-4 py-3"
-                      style={{
-                        background: "var(--panel-raised)",
-                        border: "1px solid var(--rule)",
-                      }}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span
-                          className="text-xs"
+
+              {results && queryVector && (
+                <div>
+                  <div
+                    className="flex items-center gap-3 mb-4 text-xs"
+                    style={{
+                      color: "var(--ink-dim)",
+                      fontFamily: "var(--font-mono)",
+                    }}
+                  >
+                    <span>query vector</span>
+                    <VectorGlyph vector={queryVector} />
+                  </div>
+                  <ul className="space-y-2">
+                    {results.map(({ doc, score }) => {
+                      const pct =
+                        Math.max(0, Math.min(1, (score + 1) / 2)) * 100; // cosine in [-1,1] -> [0,100]
+                      return (
+                        <li
+                          key={doc.id}
+                          className="rounded-md px-4 py-3"
                           style={{
-                            color: "var(--signal)",
-                            fontFamily: "var(--font-mono)",
+                            background: "var(--panel-raised)",
+                            border: "1px solid var(--rule)",
                           }}
                         >
-                          {score.toFixed(4)}
-                        </span>
-                        <VectorGlyph vector={doc.embedding} dims={24} />
-                      </div>
-                      <p
-                        className="text-sm leading-relaxed mb-2"
-                        style={{ color: "var(--ink)" }}
-                      >
-                        {doc.text}
-                      </p>
-                      <div
-                        className="h-1 rounded-full overflow-hidden"
-                        style={{ background: "var(--rule)" }}
-                      >
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${pct}%`,
-                            background: "var(--signal)",
-                          }}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </section>
+                          <div className="flex items-center justify-between mb-2">
+                            <span
+                              className="text-xs"
+                              style={{
+                                color: "var(--signal)",
+                                fontFamily: "var(--font-mono)",
+                              }}
+                            >
+                              {score.toFixed(4)}
+                            </span>
+                            <VectorGlyph vector={doc.embedding} dims={24} />
+                          </div>
+                          <p
+                            className="text-sm leading-relaxed mb-2"
+                            style={{ color: "var(--ink)" }}
+                          >
+                            {doc.text}
+                          </p>
+                          <div
+                            className="h-1 rounded-full overflow-hidden"
+                            style={{ background: "var(--rule)" }}
+                          >
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                background: "var(--signal)",
+                              }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right Column: Visualization */}
+          <div className="lg:col-span-5 lg:sticky lg:top-16">
+            <VectorMap
+              docs={docs}
+              queryVector={queryVector}
+              queryString={searchedQuery}
+            />
+          </div>
+        </div>
 
         <footer
           className="mt-20 pt-6 text-xs leading-relaxed"
